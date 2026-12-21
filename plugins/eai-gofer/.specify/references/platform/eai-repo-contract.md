@@ -50,8 +50,8 @@ Before app-delivery research, planning, implementation, or validation:
    - `eai template check --format json`
    - `eai gofer refresh --check --format json`
    - `eai workflow readiness --format json` when advertised by the CLI; its
-     codes cover operator-managed workflows and paid builder checks, not
-     whether app AI chat works
+     codes cover workflow runtime bindings and builder subscription checks,
+     not whether app AI chat works
 
 ## Workspace Data Access Rule
 
