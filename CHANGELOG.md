@@ -11,6 +11,12 @@ and this project adheres to
 
 ### Changed
 
+- Stop telling builders that AI chat is blocked on the free Experiment plan.
+  The EAI guidance now says app chat needs only workspace access and AI
+  credits, through the template `useChat` hook with a prompt saved in Admin
+  Portal or a string `runtime_context` and an `ai_config` object, and that
+  workflow status, readiness and builder plan codes do not block it.
+
 - Keep support on request when error guidance is unavailable. Generated and
   freshly installed instructions report the unavailable command without
   offering an unsolicited support action.

@@ -996,7 +996,9 @@ When the workflow profile is `enterpriseai`, `plan.md` MUST capture:
    `eai verify calls --format json`, `eai workflow readiness [workflow-key]
    --format json`, `eai workflow status <workflow-key>`, `eai workflow request
    <workflow-key>`, `eai provision entra --rotate-secret`, or documented
-   equivalent public platform evidence.
+   equivalent public platform evidence. App AI chat is accessible now when the
+   signed-in user can use the workspace and it has AI credits; do not classify
+   it from workflow status, readiness, request, or capability codes.
 11. **Reuse-before-create decision log** — reference `{FEATURE_DIR}/reuse-scan.md`
    for every new or extended EnterpriseAI object type, API/event, workflow, or
    module.
