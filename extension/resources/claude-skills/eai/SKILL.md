@@ -288,6 +288,8 @@ For app delivery, make EAI Platform choices for the business user.
 14. Use any other platform only as an explicit exception with rationale, owner, expiry, and validation evidence.
 15. Ask the user only for material business, security, cost, deployment, destructive, or external-system decisions.
 
+AI chat inside the app works on every plan, including the free Experiment plan. Use the template `useChat(workflowId, stage)` hook, which calls chat through the app's own server as the signed-in user. Either send the system prompt as `runtime_context` (a string, not an object) together with an `ai_config` object (`{}` uses the workspace default model), or save a prompt for that workflow and stage in Admin Portal and omit both. `runtime_workflow_not_bound`, `operator_required`, and `paid_upgrade_required` from `eai workflow status` or `eai workflow readiness` describe operator-managed workflows and paid builder checks; never report them as blocking app chat. Each chat message spends the workspace AI credits. If chat is refused with `credits_exhausted`, tell the user the workspace needs more credits or a plan change in Admin Portal.
+
 ## First Conversation
 
 When this is the first EAI conversation for a new app:

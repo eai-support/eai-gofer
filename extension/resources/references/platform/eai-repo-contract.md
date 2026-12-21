@@ -49,7 +49,9 @@ Before app-delivery research, planning, implementation, or validation:
 7. When the repo is an EAI project, check drift before further build work:
    - `eai template check --format json`
    - `eai gofer refresh --check --format json`
-   - `eai workflow readiness --format json` when advertised by the CLI
+   - `eai workflow readiness --format json` when advertised by the CLI; its
+     codes cover operator-managed workflows and paid builder checks, not
+     whether app AI chat works
 
 ## Workspace Data Access Rule
 
