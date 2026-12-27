@@ -94,4 +94,9 @@ describe('vsix packaging includes persona-pack + source-of-truth (T172)', () => 
       'node scripts/prepare-language-server.mjs'
     );
   });
+
+  it('ships no stale generated skill copy from extension/.system', (): void => {
+    expect(fs.existsSync(path.join(EXTENSION_DIR, '.system'))).toBe(false);
+    expect(fs.readFileSync(VSCODEIGNORE, 'utf8')).toMatch(/(^|\n)\.system\/\*\*(\n|$)/);
+  });
 });

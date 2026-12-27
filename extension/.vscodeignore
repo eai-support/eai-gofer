@@ -17,6 +17,8 @@ webpack.config.js
 # are not required by the language server, and no native addon may ship.
 language-server/node_modules/fsevents/**
 **/*.node
+# A generator run inside this folder writes a stale skill copy here. Never ship it.
+.system/**
 # Exclude Language Server source
 language-server/src/**
 # Exclude all node_modules by default
