@@ -542,9 +542,9 @@ When violating a principle intentionally:
 
 ## Version History
 
-| Version | Date   | Changes              | Author |
-| ------- | ------ | -------------------- | ------ |
-| 1.0     | [date] | Initial constitution | Claude |
+| Version | Date   | Changes              | Author   |
+| ------- | ------ | -------------------- | -------- |
+| 1.0     | [date] | Initial constitution | [author] |
 
 ````
 

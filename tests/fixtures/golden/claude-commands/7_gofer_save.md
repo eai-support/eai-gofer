@@ -218,7 +218,8 @@ Run context health check periodically during long sessions:
 | Critical | > 70%       | **Save immediately**, start new session |
 
 **Why this matters**: Research shows LLMs lose accuracy as context grows.
-Effective context for Claude is ~60-120k tokens, not the advertised 200k.
+The AI app's effective context is often ~60-120k tokens, well below its
+advertised context window.
 
 ---
 

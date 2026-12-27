@@ -91,4 +91,4 @@ are invalidated by new product/platform evidence.
 
 | Date         | Reviewer | Changes Made               |
 | ------------ | -------- | -------------------------- |
-| {{ISO-date}} | Claude   | Initial assumption capture |
+| {{ISO-date}} | {{who}}  | Initial assumption capture |

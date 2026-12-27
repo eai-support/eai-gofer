@@ -8,7 +8,7 @@
 #   --threshold N       Set warning threshold percentage (default: 50)
 #   --limit N           Set context limit in tokens (default: 120000)
 #   --effective         Use effective context limit (default, 60% of advertised)
-#   --advertised        Use advertised context limit (200k for Claude)
+#   --advertised        Use advertised context limit (default: 200000)
 #   --help              Show this help message
 #
 # Context Estimation (2025-2026 Research):
@@ -18,9 +18,9 @@
 #
 # Effective Context Lengths (per 2025-2026 research):
 #   While LLMs advertise large context windows, accuracy degrades significantly:
-#   - Claude Sonnet 4: 200k advertised → 60-120k effective
-#   - Claude Opus 4: 200k advertised → 100-150k effective
-#   - Gemini 2.5 Pro: 1M advertised → ~200k effective
+#   - 200k advertised windows → often 60-120k effective
+#   - Stronger 200k-window models → up to 100-150k effective
+#   - 1M advertised windows → often ~200k effective
 #
 # Part of the Gofer context management system.
 
@@ -41,9 +41,9 @@ NC='\033[0m' # No Color
 JSON_OUTPUT=false
 WARNING_THRESHOLD=50  # Warn at 50%
 CRITICAL_THRESHOLD=70 # Critical at 70%
-# Use EFFECTIVE context limit by default (2025-2026 research shows 60-120k effective for Claude)
-CONTEXT_LIMIT=120000  # Effective Claude context (120K tokens)
-ADVERTISED_LIMIT=200000  # Advertised Claude context (200K tokens)
+# Use EFFECTIVE context limit by default (2025-2026 research shows 60-120k effective for 200k windows)
+CONTEXT_LIMIT=120000  # Default effective context (120K tokens)
+ADVERTISED_LIMIT=200000  # Default advertised context (200K tokens)
 USE_EFFECTIVE=true
 
 # Parse arguments
@@ -326,7 +326,7 @@ EOF
 
         if [[ $status == "warning" ]]; then
             echo "  Recommended Actions:"
-            echo "    1. Use sub-agents (Task tool) for codebase exploration"
+            echo "    1. Use sub-agents for codebase exploration"
             echo "    2. Run /7_gofer_save to checkpoint your progress"
             echo "    3. Store key decisions in research.md or constitution.md"
             echo "    4. Avoid reading entire files - use targeted line ranges"
@@ -334,7 +334,7 @@ EOF
         elif [[ $status == "critical" ]]; then
             echo "  Required Actions:"
             echo -e "    ${RED}1. Run /7_gofer_save NOW to capture session state${NC}"
-            echo "    2. Start a new Claude Code session"
+            echo "    2. Start a new session in your AI app"
             echo "    3. Read session-checkpoint.md and continue from the recorded stage"
             echo "    4. Continue with fresh context window"
             echo ""
