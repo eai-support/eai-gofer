@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { cleanUp, formulas, loadScript, runShipped, unzip, workedExample } from "./helpers/methods.mjs";
+import { cleanUp, loadScript, runShipped, workedExample } from "./helpers/methods.mjs";
 
 const issueTree = await loadScript("issue-tree", "issue-tree.mjs");
 
