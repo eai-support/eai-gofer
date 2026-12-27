@@ -140,7 +140,10 @@ describe('Command Generation Integration (US-3)', () => {
 
       // Verify the shared cross-platform execution strategy survives Codex emission
       expect(content).toContain('Execution Strategy by Platform');
-      expect(content).toContain('Run all validation agents in parallel using the Task tool');
+      expect(content).toContain(
+        "Run all validation agents in parallel within the host's verified capacity"
+      );
+      expect(content).not.toContain('Claude Code CLI');
       expect(content).toContain('GitHub Copilot Chat (2025 and earlier)');
 
       // Verify all 6 validation skills are referenced
@@ -165,7 +168,7 @@ describe('Command Generation Integration (US-3)', () => {
 
       // Verify multi-agent delegation section exists
       expect(content).toContain('Execution Strategy by Platform');
-      expect(content).toContain('Claude Code CLI');
+      expect(content).toContain('Any host with verified parallel runs');
       expect(content).toContain('GitHub Copilot Chat (2026+)');
       expect(content).toContain('GitHub Copilot Chat (2025 and earlier)');
 

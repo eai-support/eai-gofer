@@ -300,7 +300,7 @@ outcomes without a real specification.
 
 | Platform                               | Validation Execution Strategy                                                                 |
 | -------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Claude Code CLI                        | Run all validation agents in parallel using the Task tool                                     |
+| Any host with verified parallel runs   | Run all validation agents in parallel within the host's verified capacity                     |
 | GitHub Copilot Chat (2026+)            | Use multi-agent delegation to run validation in parallel                                      |
 | GitHub Copilot Chat (2025 and earlier) | Run validation checks sequentially using the **Legacy Workflow** in `docs/legacy-workflow.md` |
 
@@ -535,8 +535,8 @@ Use `.specify/references/verified-agent-execution.md` to resolve roles for the
 current host. Schedule independent reviews within its verified capacity and
 permissions; serialize them when necessary. A missing independent execution
 remains unverified, not a successful inline substitute. The main context
-coordinates reviews and checks evidence. The Task/model examples below are
-Claude-specific illustrations, not portable invocation commands.
+coordinates reviews and checks evidence. The Task/model examples below show
+one host's syntax only; they are not portable invocation commands.
 
 Before a review starts, run `gofer-host-capability.mjs` and resolve the role
 through `gofer-agent-catalog.mjs`. Record the actual host, model, permissions,
@@ -957,7 +957,7 @@ Write to `{FEATURE_DIR}/blast-radius-report.md`:
 ---
 feature: [Feature Name]
 generated: [ISO timestamp]
-reviewer: Claude
+reviewer: [host AI app]
 GeneratedAt: [ISO timestamp]
 SourceCommandId: /6_gofer_validate
 SourceInputs: [spec.md, plan.md, tasks.md, research.md, blast-radius inputs]
@@ -1437,7 +1437,7 @@ Write to `{FEATURE_DIR}/validation-report.md`:
 ---
 feature: [Feature Name]
 validated: [ISO timestamp]
-validator: Claude
+validator: [host AI app]
 status: [PASS/FAIL]
 score: [N]
 score_max: 110
@@ -2046,7 +2046,7 @@ Write to `{FEATURE_DIR}/engineering-review-report.md`:
 ---
 feature: [Feature Name]
 reviewed: [ISO timestamp]
-reviewer: Claude
+reviewer: [host AI app]
 status: [PASS/PASS_WITH_WARNINGS/ESCALATED]
 cycles: [N]
 total_findings: [N]
