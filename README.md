@@ -107,7 +107,10 @@ realized ROI. `/eai` routes these requests to 66 consulting skills in
 `.specify/references/consulting/` on every supported app, and skips EAI app
 setup. Each skill owns one output, and the routing reference names exactly one
 owner for each request, so consulting work never overlaps Gofer's software
-stages.
+stages. Each skill carries judgment rules and a worked example. Twenty-seven
+also carry a script that checks the figures or structure and can write a
+spreadsheet with live formulas. The skills match the Enterprise AI plugin's
+methods.
 
 Validation is the terminal quality gate. The previous standalone
 engineering-review stage is folded into validation.

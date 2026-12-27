@@ -20,7 +20,8 @@ interface ToolkitStats {
   listBytes: number;
   setBytes: Record<string, number>;
   maxDescriptionBytes: number;
-  maxFileBytes: number;
+  maxWords: number;
+  scriptCount: number;
 }
 
 type ValidateToolkit = (
@@ -29,7 +30,12 @@ type ValidateToolkit = (
 ) => Promise<{ errors: string[]; stats: ToolkitStats }>;
 
 let validateToolkit: ValidateToolkit;
-let TOOLKIT_LIMITS: { skillCount: number; listBudgetBytes: number; descriptionMaxBytes: number };
+let TOOLKIT_LIMITS: {
+  skillCount: number;
+  listBudgetBytes: number;
+  descriptionMaxBytes: number;
+  skillFileMaxWords: number;
+};
 let SHARED_RULES: string[];
 const tempRoots: string[] = [];
 
@@ -44,11 +50,35 @@ afterEach(() => {
   for (const root of tempRoots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
 });
 
+const WORKED_EXAMPLE = [
+  '# Worked example',
+  '',
+  '## The request',
+  '',
+  'A request.',
+  '',
+  '## A first draft that is wrong',
+  '',
+  'What is wrong with it:',
+  '',
+  '1. **A fault.** Why.',
+  '',
+  '## The same answer done correctly',
+  '',
+  'What makes this version right: it is right.',
+  '',
+].join('\n');
+
+const JUDGMENT_RULES = [1, 2, 3, 4, 5].map((n) => `${n}. **Rule ${n}.** Why.`);
+
 function skillFile(
   name: string,
   description: string,
-  boundaries = '- Not for other work.'
+  boundaries = '- Not for other work.',
+  options: { judgmentRules?: string[]; computeAndCheck?: string[]; insteadOf?: string } = {}
 ): string {
+  // Depth names the method to use in its place; the fixture pair name each other.
+  const insteadOf = options.insteadOf ?? (name === 'alpha-skill' ? 'beta-skill' : 'alpha-skill');
   return [
     '---',
     `name: ${name}`,
@@ -61,10 +91,22 @@ function skillFile(
     '',
     '- Input.',
     '',
+    '## Depth',
+    '',
+    '- **Quick view**: one page.',
+    `- **Do not use it for other work.** Use \`${insteadOf}\` instead.`,
+    '',
     '## Method',
     '',
-    '1. Step.',
+    '1. Step. Read `references/worked-example.md` first.',
     '',
+    '## Judgment rules',
+    '',
+    ...(options.judgmentRules ?? JUDGMENT_RULES),
+    '',
+    ...(options.computeAndCheck
+      ? ['## Compute and check', '', ...options.computeAndCheck, '']
+      : []),
     '## Output',
     '',
     '- Output.',
@@ -84,12 +126,24 @@ function skillFile(
   ].join('\n');
 }
 
-function makeToolkit(skills: Record<string, string>, catalogRows: string[]): string {
+function makeToolkit(
+  skills: Record<string, string>,
+  catalogRows: string[],
+  extraFiles: Record<string, string> = {}
+): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'consultant-toolkit-'));
   tempRoots.push(root);
   for (const [dir, content] of Object.entries(skills)) {
-    fs.mkdirSync(path.join(root, 'skills', dir), { recursive: true });
+    fs.mkdirSync(path.join(root, 'skills', dir, 'references'), { recursive: true });
     fs.writeFileSync(path.join(root, 'skills', dir, 'SKILL.md'), content);
+    fs.writeFileSync(
+      path.join(root, 'skills', dir, 'references', 'worked-example.md'),
+      WORKED_EXAMPLE
+    );
+  }
+  for (const [rel, content] of Object.entries(extraFiles)) {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), content);
   }
   const catalog = [
     '| # | Skill | Owns (one output) |',
@@ -115,6 +169,8 @@ describe('consultant toolkit skills', () => {
     const { errors, stats } = await validateToolkit();
     expect(errors).toEqual([]);
     expect(stats.skillCount).toBe(TOOLKIT_LIMITS.skillCount);
+    // 27 methods compute or check their output with a script.
+    expect(stats.scriptCount).toBe(27);
   });
 
   it('parses every frontmatter as YAML with only name and description', () => {
@@ -228,6 +284,95 @@ describe('consultant toolkit skills', () => {
     expect(errors.some((e) => e.includes('software delivery term "sprint"'))).toBe(true);
   });
 
+  it('allows backlog and ticket in their business sense', async () => {
+    const skills = validPair();
+    skills['beta-skill'] = skillFile(
+      'beta-skill',
+      'Does beta work. Use for beta.',
+      '- Not for clearing a work backlog or a support ticket queue.'
+    );
+    const { errors } = await validateToolkit(makeToolkit(skills, validRows), { expectedCount: 2 });
+    expect(errors).toEqual([]);
+  });
+
+  it('holds each method to the method standard', async () => {
+    const skills = validPair();
+    skills['beta-skill'] = skillFile('beta-skill', 'Does beta work. Use for beta.', undefined, {
+      judgmentRules: ['1. **Only rule.** Why.'],
+      insteadOf: 'counsel',
+    })
+      .replace('- **Quick view**: one page.\n', '')
+      .replace('## Output\n', '## Results\n');
+    const root = makeToolkit(skills, validRows);
+    fs.rmSync(path.join(root, 'skills', 'alpha-skill', 'references', 'worked-example.md'));
+    const { errors } = await validateToolkit(root, { expectedCount: 2 });
+    expect(errors).toContain('alpha-skill: missing references/worked-example.md');
+    expect(errors).toContain('beta-skill: Depth must offer a **Quick view**');
+    expect(errors).toContain('beta-skill: 1 judgment rules; the standard is 5 to 9');
+    expect(errors).toContain('beta-skill: Depth names "counsel", which is not a method');
+    expect(errors.some((e) => e.startsWith('beta-skill: sections must be Input, Depth'))).toBe(
+      true
+    );
+  });
+
+  it('rejects an entry file over the word limit', async () => {
+    const skills = validPair();
+    const padding = `- ${'word '.repeat(TOOLKIT_LIMITS.skillFileMaxWords)}`;
+    skills['beta-skill'] = skillFile('beta-skill', 'Does beta work. Use for beta.', padding);
+    const { errors } = await validateToolkit(makeToolkit(skills, validRows), { expectedCount: 2 });
+    expect(errors.some((e) => /^beta-skill: SKILL\.md is \d+ words; limit is 900$/.test(e))).toBe(
+      true
+    );
+  });
+
+  it('accepts a method script that keeps the script contract', async () => {
+    const skills = validPair();
+    skills['beta-skill'] = skillFile('beta-skill', 'Does beta work. Use for beta.', undefined, {
+      computeAndCheck: [
+        'Run `node scripts/beta.mjs input.json`.',
+        '',
+        'When you cannot run code, show the working.',
+      ],
+    });
+    const script = [
+      '#!/usr/bin/env node',
+      '// Computes beta.',
+      'import { writeFileSync } from "node:fs";',
+      'import { runCli } from "../../../lib/cli.mjs";',
+      'runCli(import.meta.url, "node scripts/beta.mjs input.json");',
+      '',
+    ].join('\n');
+    const root = makeToolkit(skills, validRows, {
+      'skills/beta-skill/scripts/beta.mjs': script,
+      'lib/cli.mjs': 'export const runCli = () => {};\n',
+    });
+    expect((await validateToolkit(root, { expectedCount: 2 })).errors).toEqual([]);
+  });
+
+  it('rejects a method script that breaks the script contract', async () => {
+    const skills = validPair();
+    skills['beta-skill'] = skillFile('beta-skill', 'Does beta work. Use for beta.', undefined, {
+      computeAndCheck: ['Run the script.'],
+    });
+    const script = [
+      'import lodash from "lodash";',
+      'import { helper } from "../../../lib/missing.mjs";',
+      '',
+    ].join('\n');
+    const root = makeToolkit(skills, validRows, { 'skills/beta-skill/scripts/beta.mjs': script });
+    const { errors } = await validateToolkit(root, { expectedCount: 2 });
+    expect(errors).toEqual(
+      expect.arrayContaining([
+        'beta-skill: Compute and check must say what to do when code cannot run',
+        'beta-skill: must name scripts/beta.mjs',
+        'beta-skill: scripts/beta.mjs must open with its purpose',
+        'beta-skill: scripts/beta.mjs must use the shared command line',
+        'beta-skill: scripts/beta.mjs imports "lodash"; use Node built-ins and the shared lib',
+        'beta-skill: scripts/beta.mjs imports missing lib/missing.mjs',
+      ])
+    );
+  });
+
   it('rejects two skills that own the same output', async () => {
     const rows = ['| 1 | `alpha-skill` | Shared output |', '| 2 | `beta-skill` | Shared output |'];
     const { errors } = await validateToolkit(makeToolkit(validPair(), rows), { expectedCount: 2 });
@@ -300,5 +445,26 @@ describe('consulting routing in Gofer', () => {
     const root = path.join(REPO_ROOT, rel);
     expect(fs.existsSync(path.join(root, 'routing.md'))).toBe(true);
     expect(fs.readdirSync(path.join(root, 'skills'))).toHaveLength(TOOLKIT_LIMITS.skillCount);
+  });
+
+  it.each([
+    'plugins/eai-gofer/.specify/references/consulting',
+    'plugins/eai-gofer/plugins/eai-gofer/.specify/references/consulting',
+    'extension/resources/references/consulting',
+  ])('%s ships every method file as the source holds it', (rel) => {
+    const source = path.join(REPO_ROOT, '.specify/references/consulting');
+    const files = (dir: string): string[] =>
+      fs
+        .readdirSync(dir, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)))
+        .sort();
+    const shipped = path.join(REPO_ROOT, rel);
+    expect(files(shipped)).toEqual(files(source));
+    for (const file of files(source)) {
+      expect(fs.readFileSync(path.join(shipped, file), 'utf8'), file).toBe(
+        fs.readFileSync(path.join(source, file), 'utf8')
+      );
+    }
   });
 });

@@ -7,6 +7,8 @@ export default defineConfig({
     environment: 'node',
     include: [
       'tests/**/*.test.ts',
+      // Consulting method tests, kept in the Enterprise AI plugin's format.
+      'tests/unit/consulting-methods/**/*.test.mjs',
     ],
     exclude: [
       'tests/e2e/**',

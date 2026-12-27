@@ -307,6 +307,38 @@ const CONSULTING_SKILL_NAMES = [
   'vrio-analysis',
 ];
 
+/** Method scripts, each run from its skill folder, and the shared helpers they import. */
+const CONSULTING_METHOD_SCRIPTS = [
+  'ai-value-capture-plan/scripts/value-capture.mjs',
+  'ai-value-tracker/scripts/value-tracker.mjs',
+  'business-case/scripts/business-case.mjs',
+  'business-object-map/scripts/business-object-map.mjs',
+  'customer-segmentation/scripts/customer-segmentation.mjs',
+  'financial-model/scripts/financial-model.mjs',
+  'hypothesis-map/scripts/hypothesis-map.mjs',
+  'implementation-roadmap/scripts/implementation-roadmap.mjs',
+  'issue-tree/scripts/issue-tree.mjs',
+  'kpi-dashboard/scripts/kpi-dashboard.mjs',
+  'market-sizing/scripts/market-size.mjs',
+  'mece-check/scripts/mece-check.mjs',
+  'operating-model/scripts/operating-model.mjs',
+  'portfolio-matrix/scripts/portfolio-matrix.mjs',
+  'pricing-strategy/scripts/pricing-strategy.mjs',
+  'problem-framing/scripts/problem-framing.mjs',
+  'process-mapping/scripts/process-mapping.mjs',
+  'pyramid-structure/scripts/pyramid-structure.mjs',
+  'raci-builder/scripts/raci-builder.mjs',
+  'risk-assessment/scripts/risk-assessment.mjs',
+  'scenario-analysis/scripts/scenario-analysis.mjs',
+  'scqa-storyline/scripts/scqa-storyline.mjs',
+  'sensitivity-analysis/scripts/sensitivity-analysis.mjs',
+  'stakeholder-map/scripts/stakeholder-map.mjs',
+  'survey-analysis/scripts/survey-analysis.mjs',
+  'unit-economics/scripts/unit-economics.mjs',
+  'value-chain/scripts/value-chain.mjs',
+];
+const CONSULTING_LIB_FILES = ['cli.mjs', 'formula.mjs', 'outline.mjs', 'text.mjs', 'xlsx.mjs'];
+
 /** Current inventory includes the verified runtime and its full import chain. */
 export const GOFER_CURRENT_PORTABLE_SCAFFOLD_PATHS: readonly string[] = Object.freeze(
   [
@@ -322,7 +354,12 @@ export const GOFER_CURRENT_PORTABLE_SCAFFOLD_PATHS: readonly string[] = Object.f
       'verified-agent-execution.md',
       'consulting/README.md',
       'consulting/routing.md',
-      ...CONSULTING_SKILL_NAMES.map((name) => `consulting/skills/${name}/SKILL.md`),
+      ...CONSULTING_SKILL_NAMES.flatMap((name) => [
+        `consulting/skills/${name}/SKILL.md`,
+        `consulting/skills/${name}/references/worked-example.md`,
+      ]),
+      ...CONSULTING_METHOD_SCRIPTS.map((file) => `consulting/skills/${file}`),
+      ...CONSULTING_LIB_FILES.map((file) => `consulting/lib/${file}`),
     ]),
     ...under('scripts', [
       'bash/verify-object-type-routing-workspace.sh',

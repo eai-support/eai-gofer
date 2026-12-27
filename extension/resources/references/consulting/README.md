@@ -268,21 +268,25 @@ References: [Agent Skills specification](https://agentskills.io/specification),
 
 Run `npm run consultant-toolkit:check` after any edit. It enforces:
 
-| Rule                                                                                                                                     | Why                                                                                       |
-| ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Frontmatter has only `name` and a double-quoted `description`                                                                            | These are the two fields every surface reads.                                             |
-| `name` matches the folder: lowercase words joined by single hyphens, with no vendor words                                                | Open-standard naming rule. Claude rejects reserved words.                                 |
-| Description of 160 bytes or less, ASCII, no angle brackets, ending with a "Use ..." trigger                                              | Under the strictest per-field limits. Claude rejects XML tags. The trigger helps routing. |
-| Each install set's names and descriptions total 8,000 bytes or less                                                                      | Fits the Codex skill-list budget, so no skill in a set is shortened or dropped.           |
-| Each `SKILL.md` is 4 KB or less                                                                                                          | Loads in full on every surface.                                                           |
-| No vendor product names, host tool names, or host syntax in the body. Open formats (Vega-Lite, Mermaid) appear only as optional outputs. | The same instructions work in every product.                                              |
-| No software delivery terms (sprint, backlog, deployment, repository, and similar)                                                        | Every skill stays a business consulting skill, not an app development skill.              |
-| Same sections and shared rules in every skill                                                                                            | Outputs chain cleanly from one skill to the next.                                         |
-| Every skill reference resolves to a real skill, and each catalog output is unique                                                        | Hand-offs work, and no two skills overlap.                                                |
+| Rule                                                                                                                                                                                    | Why                                                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Frontmatter has only `name` and a double-quoted `description`                                                                                                                           | These are the two fields every surface reads.                                             |
+| `name` matches the folder: lowercase words joined by single hyphens, with no vendor words                                                                                               | Open-standard naming rule. Claude rejects reserved words.                                 |
+| Description of 160 bytes or less, ASCII, no angle brackets, ending with a "Use ..." trigger                                                                                             | Under the strictest per-field limits. Claude rejects XML tags. The trigger helps routing. |
+| Each install set's names and descriptions total 8,000 bytes or less                                                                                                                     | Fits the Codex skill-list budget, so no skill in a set is shortened or dropped.           |
+| Each `SKILL.md` is 900 words or less                                                                                                                                                    | The entry file stays short. Detail sits in reference files that load only when needed.    |
+| No vendor product names, host tool names, or host syntax in the body. Open formats (Vega-Lite, Mermaid) appear only as optional outputs.                                                | The same instructions work in every product.                                              |
+| No software delivery terms (sprint, user story, deployment, repository, and similar)                                                                                                    | Every skill stays a business consulting skill, not an app development skill.              |
+| Same sections, in the same order, and shared rules in every skill: Input, Depth, Method, Judgment rules, Compute and check (only with a script), Output, Quality bar, Boundaries, Rules | Outputs chain cleanly from one skill to the next.                                         |
+| Each skill has 5 to 9 judgment rules and a worked example in `references/worked-example.md`: the request, a wrong first draft, and the corrected version                                | The method shows the judgment, not only the steps.                                        |
+| Each script names its purpose, runs through the shared command line, and imports only Node built-ins and `lib/`                                                                         | Scripts run anywhere Node runs, with no install step.                                     |
+| Every skill reference resolves to a real skill, and each catalog output is unique                                                                                                       | Hand-offs work, and no two skills overlap.                                                |
 
-Skills that can use code (for example `data-visualization` and
-`financial-model`) say what to do when code execution is available and when it
-is not. No skill needs scripts, network access, or a specific tool.
+Twenty-seven skills ship a script in `scripts/` that computes or checks the
+output and can write a workbook with live formulas, or a diagram. Each script
+needs Node only. Every skill that can use code says what to do when code
+execution is available and when it is not. No skill needs a script, network
+access, or a specific tool to give an answer.
 
 ## Out of scope
 

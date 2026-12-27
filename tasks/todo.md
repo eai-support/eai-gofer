@@ -202,3 +202,42 @@
   and effect. Root causes stay with `process-mapping`.
 - Hand-offs: `pestel-scan` owns proposed rules, and `raci-builder` points to the
   compliance map for obligation owners.
+
+# Consultant Toolkit: Bring In The Plugin's Deepened Methods
+
+The Enterprise AI plugin (`eai-support/eai-plugin-mcp`) deepened all 66
+methods between 20 and 24 December 2026. The user asked on 27 December 2026 to
+update PR #441 with them, so Gofer and the plugin carry the same methods.
+
+- [x] Copy each method folder (`SKILL.md`, `references/worked-example.md`, and
+      `scripts/` where present) and the shared `lib/` from the plugin, byte for
+      byte. `README.md` and `routing.md` are already identical.
+- [x] Validator: replace the 4,096-byte limit with the plugin's 900-word method
+      standard, and add its other checks (section order, depth, judgment rules,
+      worked example, script contract).
+- [x] Validator: stop flagging "backlog" and "ticket", which the methods use in
+      their business sense (work backlog, support ticket).
+- [x] Port the plugin's method tests and shared-helper tests to Vitest. Drop
+      only the checks that read the plugin's eval cases.
+- [x] Portable scaffold: list worked examples, scripts, and shared helpers;
+      update the pinned count.
+- [x] Regenerate surfaces and the packaged plugin copies; confirm the scripts
+      run from the packaged copy.
+- [x] Lint, typecheck, format, toolkit check, full suite. Push and update the
+      PR description.
+
+## Review
+
+- All 66 method folders and the shared `lib/` match the plugin at commit
+  `70e20dc` byte for byte: 66 entry files, 66 worked examples, 27 scripts, and 5
+  shared helpers. `routing.md` was already identical.
+- The catalog's portability table and its note on scripts were out of date (a
+  4 KB limit, "no skill needs scripts"). They now describe the checks that run.
+  The plugin's copy of `README.md` has the same out-of-date lines.
+- The validator now enforces the plugin's method standard. It rejects all 66
+  previous versions, and the 66 imported methods pass.
+- 193 ported tests pass. Scripts load from the source and run from the packaged
+  copy, and a new check holds the three packaged copies equal to the source.
+- Full suite: 5,163 passed and 1 failed. The failure is the known root-only
+  `gofer-verifier-key-custody` test, which fails whenever tests run as root,
+  as they do in this container.

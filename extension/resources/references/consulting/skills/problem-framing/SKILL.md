@@ -11,6 +11,12 @@ Convert a loose request into a problem statement that a team can solve and a dec
 
 - The request, plus any context on the business, the trigger, and the deadline.
 
+## Depth
+
+- **Quick view**: the person wants the question sharpened today. Give the decision, the key question, and the fields you could not fill.
+- **Full worksheet**: a team will start work on it. Do every step, run the script, and give the worksheet and the open questions.
+- **Do not frame** when the question is agreed and the person wants it split (use `issue-tree`), or wants the team, timeline and fees (use `engagement-proposal`). Say so.
+
 ## Method
 
 1. State the decision this work will inform and who makes it.
@@ -22,15 +28,51 @@ Convert a loose request into a problem statement that a team can solve and a dec
 7. Name stakeholders and sources of insight.
 8. Test the question: would a clear answer change a decision? If not, reframe.
 
+## Judgment rules
+
+These are the errors a first draft makes most often. Check each one before you present.
+
+1. **Frame the outcome, not the solution.** "How do we implement the new platform?" has already decided. Ask what the platform is for, and put that outcome in the question. The platform becomes one option.
+2. **One question, with a from, a to and a by.** "Improve onboarding and the customer experience" is two topics and no measure. Name one measure, its value now, its target value and the date.
+3. **Name the person who decides.** "The leadership team" cannot say yes. Name one role, and the decision that person will make with the answer.
+4. **Out of scope is the list you expect an argument about.** An empty list moves the argument to the final meeting. Name the nearby things the sponsor may assume are included.
+5. **A constraint rules out a good idea.** "Budget to be confirmed" is an open question. A constraint is fixed and it removes options, such as "no new staff".
+6. **Success is the result, not the report.** "A clear recommendation" is a deliverable. A success criterion is a business measure the sponsor will check on a date.
+7. **Do not solve while you frame.** A cause or an option that comes up goes to the open questions. Splitting the question is the work of `issue-tree`.
+8. **A reframed question is an assumption until the sponsor agrees it.** Show the request in the sponsor's words beside your question. Label each number the sponsor did not give as [Assumption].
+
+## Compute and check
+
+When you can run code, write the worksheet to a JSON file and run the script in this skill's folder:
+
+```bash
+node scripts/problem-framing.mjs framing.json --out framing.csv
+```
+
+The header of `scripts/problem-framing.mjs` gives the input format. The script checks that the key question is one question with a measure, a subject and a time, and holds no solution. It checks for a decision, a named decision maker, success criteria with a number and a date, constraints, both sides of the scope, and stakeholders. It writes the worksheet as a one-page CSV table.
+
+- A `blocker` finding means do not start the analysis: the question is two questions, or it holds the solution.
+- Fix each `major` finding, or list it as an open question for the sponsor.
+- A `minor` finding is a point to consider.
+
+The script reads words. It cannot see two topics joined in one question by a plain "and". It cannot judge whether this is the right question, or whether the decision maker agrees. That stays with you.
+
+When you cannot run code, apply the same checks by reading the worksheet, one field at a time.
+
+Read `references/worked-example.md` before a full worksheet. It shows one framing done wrongly and then correctly.
+
 ## Output
 
 A problem statement worksheet with these fields: Decision and decision maker, Key question, Context, In scope, Out of scope, Success criteria, Constraints, Stakeholders, Deadline, Open questions.
+
+For a full worksheet where code can run: the table from the script, and its findings.
 
 ## Quality bar
 
 - One key question, not a list of topics.
 - Success criteria can be measured.
 - Scope exclusions are explicit.
+- The script reports no finding above minor.
 
 ## Boundaries
 

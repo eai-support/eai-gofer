@@ -2,8 +2,10 @@
 
 // Validates the consultant toolkit skills against the open Agent Skills format
 // and the stricter limits shared by Claude and OpenAI surfaces. It also checks
-// that every skill owns one distinct output, only hands off to real skills, and
-// stays a business consulting skill rather than a software delivery skill.
+// that every skill owns one distinct output, only hands off to real skills,
+// stays a business consulting skill rather than a software delivery skill, and
+// meets the method standard it shares with the Enterprise AI plugin: depth
+// modes, judgment rules, a worked example, and a checked script contract.
 
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -26,8 +28,9 @@ export const TOOLKIT_LIMITS = {
   // (8,000 characters when the context window is unknown).
   descriptionMaxBytes: 160,
   listBudgetBytes: 8000,
-  // Codex inlines a skill in full only when SKILL.md stays small.
-  skillFileMaxBytes: 4096,
+  // The entry file stays short; detail lives in reference files read on demand.
+  skillFileMaxWords: 900,
+  judgmentRules: { min: 5, max: 9 },
 };
 
 // Each install set must fit the list budget on its own. Sets group catalog
@@ -37,13 +40,27 @@ export const INSTALL_SETS = [
   { name: 'ai-value', phases: [8] },
 ];
 
-export const REQUIRED_SECTIONS = [
-  '## Input',
-  '## Method',
-  '## Output',
-  '## Quality bar',
-  '## Boundaries',
-  '## Rules',
+// Every method has these sections in this order. "Compute and check" appears
+// only when the method ships a script.
+export const METHOD_SECTIONS = [
+  'Input',
+  'Depth',
+  'Method',
+  'Judgment rules',
+  'Compute and check',
+  'Output',
+  'Quality bar',
+  'Boundaries',
+  'Rules',
+];
+
+export const WORKED_EXAMPLE = 'references/worked-example.md';
+const WORKED_EXAMPLE_HEADINGS = [
+  /^## The request$/m,
+  /^## A first draft that is wrong$/m,
+  /^## The same .+ done correctly$/m,
+  /What is wrong with it:\n\n1\. \*\*/,
+  /What makes this version right:/,
 ];
 
 export const SHARED_RULES = [
@@ -56,9 +73,17 @@ const RESERVED_NAME_WORDS = /claude|anthropic|openai/;
 const NON_ASCII = /[^\t\n\r\x20-\x7e]/;
 const HOST_SPECIFIC_TERMS =
   /\b(Claude|Anthropic|OpenAI|ChatGPT|Codex|Copilot|GPT-\d)\b|\$ARGUMENTS|allowed-tools/;
-// Software delivery vocabulary marks an app development skill, not a consulting one.
+// Software delivery vocabulary marks an app development skill, not a consulting
+// one. "Backlog" and "ticket" are left out: operations work uses both (a work
+// backlog, a support ticket).
 const SOFTWARE_DELIVERY_TERMS =
-  /\b(sprints?|backlogs?|user stor(?:y|ies)|epics?|jira|tickets?|deploy(?:s|ed|ment)?|repositor(?:y|ies)|pull requests?|codebases?|bugs?|devops|ci\/cd|code reviews?|unit tests?)\b/i;
+  /\b(sprints?|user stor(?:y|ies)|epics?|jira|deploy(?:s|ed|ment)?|repositor(?:y|ies)|pull requests?|codebases?|bugs?|devops|ci\/cd|code reviews?|unit tests?)\b/i;
+// A method script opens with its purpose, runs through the shared command line,
+// and imports only Node built-ins and the shared consulting lib.
+const SCRIPT_OPENING = /^#!\/usr\/bin\/env node\n\/\/ /;
+const SCRIPT_CLI = /runCli\(import\.meta\.url, "node scripts\//;
+const SCRIPT_IMPORT = /^(?:import|export)\b[^\n]*\bfrom "([^"]+)"/gm;
+const LIB_IMPORT = /^\.\.\/\.\.\/\.\.\/lib\/([a-z-]+\.mjs)$/;
 const SKILL_REFERENCE = /`([a-z0-9]+(?:-[a-z0-9]+)+)`/g;
 const CATALOG_ROW = /^\|\s*(\d+)\s*\|\s*`([a-z0-9-]+)`\s*\|\s*([^|]+?)\s*\|/;
 const CATALOG_PHASE = /^###\s+(\d+)\./;
@@ -125,15 +150,80 @@ export function installSetFor(phase) {
   return INSTALL_SETS.find((set) => set.phases.includes(phase))?.name;
 }
 
-function checkSkill(dirName, content, knownNames) {
+/**
+ * Returns the text under one `## ` heading, up to the next one.
+ * @param {string} body
+ * @param {string} heading
+ */
+function sectionText(body, heading) {
+  return body.split(`\n## ${heading}\n`)[1]?.split('\n## ')[0] ?? '';
+}
+
+/**
+ * Checks a method against the shared method standard: section order, depth
+ * modes, judgment rules, its worked example, and the contract of each script.
+ * @param {string} body
+ * @param {{ workedExample?: string, scripts: Map<string, string>, libFiles: Set<string> }} files
+ * @param {(message: string) => void} fail
+ * @param {Set<string>} knownNames
+ */
+function checkMethodStandard(body, files, fail, knownNames) {
+  const scripts = [...files.scripts.keys()];
+  const expected = METHOD_SECTIONS.filter(
+    (heading) => heading !== 'Compute and check' || scripts.length > 0
+  );
+  const headings = [...body.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
+  if (headings.join('|') !== expected.join('|')) {
+    fail(`sections must be ${expected.join(', ')} in that order; found ${headings.join(', ')}`);
+  }
+
+  const depth = sectionText(body, 'Depth');
+  if (!depth.includes('**Quick view**')) fail('Depth must offer a **Quick view**');
+  if (!/\*\*Do not [^*]+\*\*/.test(depth)) fail('Depth must say when not to use the method');
+  if (!/`[a-z-]+`/.test(depth)) fail('Depth must name the method to use in its place');
+  for (const [, other] of depth.matchAll(/`([a-z-]+)`/g)) {
+    if (!knownNames.has(other)) fail(`Depth names "${other}", which is not a method`);
+  }
+
+  const rules = [...sectionText(body, 'Judgment rules').matchAll(/^\d+\. \*\*/gm)].length;
+  const { min, max } = TOOLKIT_LIMITS.judgmentRules;
+  if (rules < min || rules > max) fail(`${rules} judgment rules; the standard is ${min} to ${max}`);
+
+  if (files.workedExample === undefined) {
+    fail(`missing ${WORKED_EXAMPLE}`);
+  } else {
+    if (!body.includes(WORKED_EXAMPLE)) fail(`must name ${WORKED_EXAMPLE}`);
+    if (WORKED_EXAMPLE_HEADINGS.some((pattern) => !pattern.test(files.workedExample))) {
+      fail('worked example must show the request, a wrong draft, and the corrected version');
+    }
+  }
+
+  const computeAndCheck = sectionText(body, 'Compute and check');
+  if (scripts.length > 0 && !computeAndCheck.includes('When you cannot run code')) {
+    fail('Compute and check must say what to do when code cannot run');
+  }
+  for (const [script, code] of files.scripts) {
+    if (!body.includes(`scripts/${script}`)) fail(`must name scripts/${script}`);
+    if (!SCRIPT_OPENING.test(code)) fail(`scripts/${script} must open with its purpose`);
+    if (!SCRIPT_CLI.test(code)) fail(`scripts/${script} must use the shared command line`);
+    for (const [, from] of code.matchAll(SCRIPT_IMPORT)) {
+      if (from.startsWith('node:')) continue;
+      const lib = from.match(LIB_IMPORT)?.[1];
+      if (!lib) fail(`scripts/${script} imports "${from}"; use Node built-ins and the shared lib`);
+      else if (!files.libFiles.has(lib)) fail(`scripts/${script} imports missing lib/${lib}`);
+    }
+  }
+}
+
+function checkSkill(dirName, content, knownNames, files) {
   const errors = [];
   const fail = (message) => errors.push(`${dirName}: ${message}`);
   const { name, description, body, errors: parseErrors } = parseSkillFile(content);
   parseErrors.forEach(fail);
 
-  const fileBytes = Buffer.byteLength(content, 'utf8');
-  if (fileBytes > TOOLKIT_LIMITS.skillFileMaxBytes) {
-    fail(`SKILL.md is ${fileBytes} bytes; limit is ${TOOLKIT_LIMITS.skillFileMaxBytes}`);
+  const words = content.split(/\s+/).filter(Boolean).length;
+  if (words > TOOLKIT_LIMITS.skillFileMaxWords) {
+    fail(`SKILL.md is ${words} words; limit is ${TOOLKIT_LIMITS.skillFileMaxWords}`);
   }
   if (NON_ASCII.test(content)) fail('use ASCII only, so byte and character limits agree');
 
@@ -156,9 +246,7 @@ function checkSkill(dirName, content, knownNames) {
     if (!/\. Use /.test(description)) fail('description must end with a "Use ..." trigger');
   }
 
-  for (const section of REQUIRED_SECTIONS) {
-    if (!body.includes(`\n${section}\n`)) fail(`missing section "${section}"`);
-  }
+  checkMethodStandard(body, files, fail, knownNames);
   for (const rule of SHARED_RULES) {
     if (!body.includes(rule)) fail('missing a shared rule line');
   }
@@ -181,7 +269,7 @@ function checkSkill(dirName, content, knownNames) {
     errors,
     listBytes: Buffer.byteLength(dirName, 'utf8') + descriptionBytes,
     descriptionBytes,
-    fileBytes,
+    words,
   };
 }
 
@@ -211,6 +299,28 @@ function checkCatalog(readme, skillNames) {
     if (!skillNames.includes(name)) errors.push(`catalog: ${name} has no skill folder`);
   }
   return errors;
+}
+
+/**
+ * Reads the worked example and scripts that sit beside a method's SKILL.md.
+ * @param {string} skillDir
+ * @param {Set<string>} libFiles
+ */
+async function readMethodFiles(skillDir, libFiles) {
+  let workedExample;
+  try {
+    workedExample = await fs.readFile(path.join(skillDir, WORKED_EXAMPLE), 'utf8');
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
+  }
+  const scripts = new Map();
+  const scriptNames = await listNames(path.join(skillDir, 'scripts'), (e) =>
+    e.isFile() && e.name.endsWith('.mjs') ? e.name : null
+  );
+  for (const script of scriptNames.sort()) {
+    scripts.set(script, await fs.readFile(path.join(skillDir, 'scripts', script), 'utf8'));
+  }
+  return { workedExample, scripts, libFiles };
 }
 
 async function listNames(dir, toName) {
@@ -306,8 +416,14 @@ export async function validateToolkit(toolkitRoot = defaultToolkitRoot, options 
     listBytes: 0,
     setBytes: {},
     maxDescriptionBytes: 0,
-    maxFileBytes: 0,
+    maxWords: 0,
+    scriptCount: 0,
   };
+  const libFiles = new Set(
+    await listNames(path.join(toolkitRoot, 'lib'), (e) =>
+      e.isFile() && e.name.endsWith('.mjs') ? e.name : null
+    )
+  );
   const skillListBytes = new Map();
   for (const name of skillNames) {
     let content;
@@ -317,12 +433,14 @@ export async function validateToolkit(toolkitRoot = defaultToolkitRoot, options 
       errors.push(`${name}: missing SKILL.md`);
       continue;
     }
-    const result = checkSkill(name, content, knownNames);
+    const files = await readMethodFiles(path.join(skillsDir, name), libFiles);
+    const result = checkSkill(name, content, knownNames, files);
     errors.push(...result.errors);
     stats.listBytes += result.listBytes;
     skillListBytes.set(name, result.listBytes);
     stats.maxDescriptionBytes = Math.max(stats.maxDescriptionBytes, result.descriptionBytes);
-    stats.maxFileBytes = Math.max(stats.maxFileBytes, result.fileBytes);
+    stats.maxWords = Math.max(stats.maxWords, result.words);
+    stats.scriptCount += files.scripts.size;
   }
 
   let catalog = [];
@@ -380,7 +498,8 @@ if (isDirectRun) {
     .join(', ');
   console.log(
     `consultant-toolkit: ${stats.skillCount} skills, list bytes by install set: ${sets}, ` +
-      `longest description ${stats.maxDescriptionBytes} bytes, largest SKILL.md ${stats.maxFileBytes} bytes`
+      `longest description ${stats.maxDescriptionBytes} bytes, longest SKILL.md ${stats.maxWords} words, ` +
+      `${stats.scriptCount} method scripts`
   );
   if (errors.length > 0) {
     for (const error of errors) console.error(`  - ${error}`);
