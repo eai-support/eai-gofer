@@ -32,7 +32,9 @@ access. Confirm client SSO separately; sign-in never replaces authorization.
 - When the repo is already an EAI app project, also check:
   - `eai template check --format json`
   - `eai gofer refresh --check --format json`
-  - `eai workflow readiness --format json` when advertised
+  - `eai workflow readiness --format json` when advertised; its codes cover
+    workflow runtime bindings and builder subscription checks, not whether app
+    AI chat works
   - `eai provision entra` when identity callback or Entra registration setup is
     in scope
 - Before architecture or storage decisions, read
