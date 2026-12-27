@@ -30,6 +30,8 @@ export const TOOLKIT_LIMITS = {
   listBudgetBytes: 8000,
   // The entry file stays short; detail lives in reference files read on demand.
   skillFileMaxWords: 900,
+  // Anthropic's skill authoring guidance: keep the SKILL.md body under 500 lines.
+  skillFileMaxLines: 500,
   judgmentRules: { min: 5, max: 9 },
 };
 
@@ -84,6 +86,10 @@ const SCRIPT_OPENING = /^#!\/usr\/bin\/env node\n\/\/ /;
 const SCRIPT_CLI = /runCli\(import\.meta\.url, "node scripts\//;
 const SCRIPT_IMPORT = /^(?:import|export)\b[^\n]*\bfrom "([^"]+)"/gm;
 const LIB_IMPORT = /^\.\.\/\.\.\/\.\.\/lib\/([a-z-]+\.mjs)$/;
+// A file the entry names in inline code, such as `references/worked-example.md`.
+// Anthropic's guidance keeps these one level below SKILL.md.
+const BUNDLED_FILE = /`((?:references|scripts|assets)\/[^`\s]+)`/g;
+const ONE_LEVEL = /^(?:references|scripts|assets)\/[^/]+$/;
 const SKILL_REFERENCE = /`([a-z0-9]+(?:-[a-z0-9]+)+)`/g;
 const CATALOG_ROW = /^\|\s*(\d+)\s*\|\s*`([a-z0-9-]+)`\s*\|\s*([^|]+?)\s*\|/;
 const CATALOG_PHASE = /^###\s+(\d+)\./;
@@ -163,7 +169,7 @@ function sectionText(body, heading) {
  * Checks a method against the shared method standard: section order, depth
  * modes, judgment rules, its worked example, and the contract of each script.
  * @param {string} body
- * @param {{ workedExample?: string, scripts: Map<string, string>, libFiles: Set<string> }} files
+ * @param {{ workedExample?: string, scripts: Map<string, string>, libFiles: Set<string>, bundled: Set<string> }} files
  * @param {(message: string) => void} fail
  * @param {Set<string>} knownNames
  */
@@ -198,6 +204,11 @@ function checkMethodStandard(body, files, fail, knownNames) {
     }
   }
 
+  for (const [, file] of body.matchAll(BUNDLED_FILE)) {
+    if (!ONE_LEVEL.test(file)) fail(`${file} must sit one level below SKILL.md`);
+    else if (!files.bundled.has(file)) fail(`names ${file}, which does not exist`);
+  }
+
   const computeAndCheck = sectionText(body, 'Compute and check');
   if (scripts.length > 0 && !computeAndCheck.includes('When you cannot run code')) {
     fail('Compute and check must say what to do when code cannot run');
@@ -224,6 +235,10 @@ function checkSkill(dirName, content, knownNames, files) {
   const words = content.split(/\s+/).filter(Boolean).length;
   if (words > TOOLKIT_LIMITS.skillFileMaxWords) {
     fail(`SKILL.md is ${words} words; limit is ${TOOLKIT_LIMITS.skillFileMaxWords}`);
+  }
+  const lines = body.split('\n').length;
+  if (lines > TOOLKIT_LIMITS.skillFileMaxLines) {
+    fail(`SKILL.md body is ${lines} lines; limit is ${TOOLKIT_LIMITS.skillFileMaxLines}`);
   }
   if (NON_ASCII.test(content)) fail('use ASCII only, so byte and character limits agree');
 
@@ -320,7 +335,12 @@ async function readMethodFiles(skillDir, libFiles) {
   for (const script of scriptNames.sort()) {
     scripts.set(script, await fs.readFile(path.join(skillDir, 'scripts', script), 'utf8'));
   }
-  return { workedExample, scripts, libFiles };
+  const bundled = new Set();
+  for (const folder of ['references', 'scripts', 'assets']) {
+    const names = await listNames(path.join(skillDir, folder), (e) => (e.isFile() ? e.name : null));
+    for (const name of names) bundled.add(`${folder}/${name}`);
+  }
+  return { workedExample, scripts, libFiles, bundled };
 }
 
 async function listNames(dir, toName) {

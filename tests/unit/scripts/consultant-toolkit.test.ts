@@ -35,6 +35,7 @@ let TOOLKIT_LIMITS: {
   listBudgetBytes: number;
   descriptionMaxBytes: number;
   skillFileMaxWords: number;
+  skillFileMaxLines: number;
 };
 let SHARED_RULES: string[];
 const tempRoots: string[] = [];
@@ -322,6 +323,32 @@ describe('consultant toolkit skills', () => {
     const { errors } = await validateToolkit(makeToolkit(skills, validRows), { expectedCount: 2 });
     expect(errors.some((e) => /^beta-skill: SKILL\.md is \d+ words; limit is 900$/.test(e))).toBe(
       true
+    );
+  });
+
+  it('rejects an entry body over the line limit in Anthropic skill guidance', async () => {
+    const skills = validPair();
+    const padding = `${'\n'.repeat(TOOLKIT_LIMITS.skillFileMaxLines)}- Not for other work.`;
+    skills['beta-skill'] = skillFile('beta-skill', 'Does beta work. Use for beta.', padding);
+    const { errors } = await validateToolkit(makeToolkit(skills, validRows), { expectedCount: 2 });
+    expect(
+      errors.some((e) => /^beta-skill: SKILL\.md body is \d+ lines; limit is 500$/.test(e))
+    ).toBe(true);
+  });
+
+  it('rejects a named bundled file that is missing or nested below one level', async () => {
+    const skills = validPair();
+    skills['beta-skill'] = skillFile(
+      'beta-skill',
+      'Does beta work. Use for beta.',
+      '- Read `references/glossary.md` and `references/deep/notes.md`.'
+    );
+    const { errors } = await validateToolkit(makeToolkit(skills, validRows), { expectedCount: 2 });
+    expect(errors).toEqual(
+      expect.arrayContaining([
+        'beta-skill: names references/glossary.md, which does not exist',
+        'beta-skill: references/deep/notes.md must sit one level below SKILL.md',
+      ])
     );
   });
 
